@@ -26,8 +26,8 @@ using LibreHardwareMonitor.Hardware;
 [assembly: AssemblyTitle("CoolerTemp")]
 [assembly: AssemblyProduct("CoolerTemp")]
 [assembly: AssemblyDescription("Cooler display driver with built-in LibreHardwareMonitor sensors")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace CoolerTemp
 {
@@ -36,10 +36,14 @@ namespace CoolerTemp
         static readonly Dictionary<string, Assembly> loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
 
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
             // Bundled libraries live inside the exe as compressed resources.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbedded;
+
+            // Used by the installer: CoolerTemp.exe /autostart on|off  (needs admin, shows no window)
+            if (args.Length >= 2 && string.Equals(args[0], "/autostart", StringComparison.OrdinalIgnoreCase))
+                return SetAutostartFromCommandLine(string.Equals(args[1], "on", StringComparison.OrdinalIgnoreCase));
 
             if (!IsAdmin())
             {
@@ -50,17 +54,36 @@ namespace CoolerTemp
                     Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true, Verb = "runas" });
                 }
                 catch { MessageBox.Show("CoolerTemp needs administrator rights to read the CPU temperature.", "CoolerTemp"); }
-                return;
+                return 0;
             }
 
             bool created;
             using (var mutex = new Mutex(true, "Global\\CoolerTempDisplay", out created))
             {
-                if (!created) return; // already running
+                if (!created) return 0; // already running
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Run();
             }
+            return 0;
+        }
+
+        // Sets up or removes the autostart task and marks first-run setup as done,
+        // so the app does not change the installer's choice on its first start.
+        static int SetAutostartFromCommandLine(bool on)
+        {
+            if (!IsAdmin()) return 2;
+            try
+            {
+                Autostart.CleanUpOldVersions();
+                if (on) Autostart.Enable(); else Autostart.Disable();
+                var s = Settings.Load();
+                s.FirstRun = false;
+                s.TaskVersion = 3;
+                s.Save();
+                return 0;
+            }
+            catch { return 1; }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

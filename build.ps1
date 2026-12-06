@@ -1,5 +1,5 @@
 <#
-  Builds dist\CoolerTemp.exe with the C# compiler that ships with Windows.
+  Builds dist\CoolerTemp.exe (and, if NSIS is installed, the installer) with the C# compiler that ships with Windows.
   Downloads LibreHardwareMonitor v0.9.6 from GitHub (SHA-256 checked) and packs its libraries into CoolerTemp.exe.
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
@@ -60,6 +60,19 @@ Write-Host 'Compiling CoolerTemp.exe...'
     "/r:$(Join-Path $lhm 'LibreHardwareMonitorLib.dll')" @resArgs (Join-Path $root 'src\CoolerTemp\CoolerTemp.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Compiling CoolerTemp failed.' }
 
+
+# 4. Installer (optional, needs NSIS: https://nsis.sourceforge.io/)
+$makensis = @((Get-Command makensis.exe -ErrorAction SilentlyContinue).Source,
+              (Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'),
+              (Join-Path $env:ProgramFiles 'NSIS\makensis.exe')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($makensis) {
+    $version = (Get-Item (Join-Path $dist 'CoolerTemp.exe')).VersionInfo.FileVersion -replace '\.0$', ''
+    Write-Host "Building installer $version..."
+    & $makensis /V2 "/DVERSION=$version" "/DEXE=$(Join-Path $dist 'CoolerTemp.exe')" "/DOUTDIR=$dist" (Join-Path $root 'installer\CoolerTemp.nsi')
+    if ($LASTEXITCODE -ne 0) { throw 'Building the installer failed.' }
+} else {
+    Write-Host 'NSIS not found: skipping the installer.' -ForegroundColor Yellow
+}
 
 Get-ChildItem $dist -Filter *.exe | ForEach-Object { '{0}  {1:N0} bytes  SHA-256 {2}' -f $_.Name, $_.Length, (Get-FileHash $_.FullName).Hash }
 Write-Host 'Done: dist\' -ForegroundColor Green

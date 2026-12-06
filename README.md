@@ -51,22 +51,34 @@ CoolerTemp replaces the software, and [`scripts/Block-CoolerKeyboard.ps1`](scrip
 
 ## Install
 
-1. Download `CoolerTemp.exe` from the [Releases](../../releases) page.
-2. Put it in a permanent place, e.g. `C:\Program Files\CoolerTemp\`. (The autostart remembers this path.)
-3. Close the vendor software and turn off its autostart:
-   ```powershell
-   schtasks /Change /TN "JL DGT software StartupTask" /DISABLE
-   ```
-4. Start `CoolerTemp.exe` and confirm the UAC prompt once. It sets up its autostart by itself.
-5. Right-click the number in the tray for options.
+1. Download **`CoolerTemp-x.y.z-Setup.exe`** from the [Releases](../../releases) page and run it.
+2. Choose what it should do (all on by default):
+   - **Start menu entry**
+   - **Start with Windows**: no UAC prompt at logon
+   - **Stop the cooler's Win+R typing**: blocks the fake keyboard, the display keeps working
+   - **Turn off the JL DGT software autostart**: the vendor app stays installed
+3. Done. CoolerTemp starts and shows the temperature. Right-click the number in the tray for options.
+
+Setup checks whether the [PawnIO](https://pawnio.eu/) driver is installed and offers its download page if not. Uninstall via *Settings → Apps → CoolerTemp*.
+
+Windows SmartScreen may warn because the files are not signed: *More info → Run anyway*.
 
 ![Tray menu](docs/images/tray.png)
 
-Windows SmartScreen may warn because the exe is not signed: *More info → Run anyway*.
+<details>
+<summary>Without the installer</summary>
+
+1. Download `CoolerTemp.exe` and put it in a permanent place, e.g. `C:\Program Files\CoolerTemp\`. The autostart remembers this path.
+2. Turn off the vendor software's autostart:
+   ```powershell
+   schtasks /Change /TN "JL DGT software StartupTask" /DISABLE
+   ```
+3. Start `CoolerTemp.exe` and confirm the UAC prompt once. It sets up its autostart by itself.
+</details>
 
 ### Stop the fake keyboard (Win+R typing)
 
-Run in an **administrator** PowerShell:
+The installer does this for you. To do it by hand, run in an **administrator** PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\Block-CoolerKeyboard.ps1
@@ -82,7 +94,7 @@ No Visual Studio needed; the script uses the C# compiler that ships with Windows
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-It downloads LibreHardwareMonitor v0.9.6 from its GitHub releases (checked against a SHA-256 hash), packs the needed libraries into the exe, and writes `dist\CoolerTemp.exe`.
+It downloads LibreHardwareMonitor v0.9.6 from its GitHub releases (checked against a SHA-256 hash), packs the needed libraries into the exe, and writes `dist\CoolerTemp.exe`. If [NSIS](https://nsis.sourceforge.io/) is installed, it also builds `dist\CoolerTemp-x.y.z-Setup.exe` from [`installer/CoolerTemp.nsi`](installer/CoolerTemp.nsi).
 
 ## How it works
 
