@@ -26,8 +26,8 @@ using LibreHardwareMonitor.Hardware;
 [assembly: AssemblyTitle("CoolerTemp")]
 [assembly: AssemblyProduct("CoolerTemp")]
 [assembly: AssemblyDescription("Cooler display driver with built-in LibreHardwareMonitor sensors")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 namespace CoolerTemp
 {
@@ -374,7 +374,7 @@ namespace CoolerTemp
                 try { Autostart.Enable(); } catch (Exception ex) { tray.ShowBalloonTip(8000, "CoolerTemp", "Could not set up autostart: " + ex.Message, ToolTipIcon.Warning); }
                 settings.FirstRun = false;
                 settings.Save();
-                tray.ShowBalloonTip(6000, "CoolerTemp 2 is running",
+                tray.ShowBalloonTip(6000, "CoolerTemp is running",
                     "Sensors are now built in - LibreHardwareMonitor is no longer needed. Right-click the number for options.", ToolTipIcon.Info);
             }
             else if (settings.TaskVersion < 3 && Autostart.Enabled)
