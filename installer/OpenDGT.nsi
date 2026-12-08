@@ -1,5 +1,5 @@
-; CoolerTemp installer (NSIS 3)
-; Build: makensis -DVERSION=1.1.0 -DEXE=path\to\CoolerTemp.exe installer\CoolerTemp.nsi
+; OpenDGT installer (NSIS 3)
+; Build: makensis -DVERSION=1.1.0 -DEXE=path\to\OpenDGT.exe installer\OpenDGT.nsi
 ; SPDX-License-Identifier: MIT
 
 Unicode true
@@ -12,20 +12,21 @@ Unicode true
   !define VERSION "1.1.0"
 !endif
 !ifndef EXE
-  !define EXE "..\dist\CoolerTemp.exe"
+  !define EXE "..\dist\OpenDGT.exe"
 !endif
 !ifndef OUTDIR
   !define OUTDIR "..\dist"
 !endif
 
-!define APP       "CoolerTemp"
+!define APP       "OpenDGT"
 !define PUBLISHER "sharkk09"
-!define URL       "https://github.com/sharkk09/CoolerTemp"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoolerTemp"
+!define URL       "https://github.com/sharkk09/OpenDGT"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDGT"
+!define OLDKEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoolerTemp"
 !define VENDORTASK "JL DGT software StartupTask"
 
 Name "${APP} ${VERSION}"
-OutFile "${OUTDIR}\CoolerTemp-${VERSION}-Setup.exe"
+OutFile "${OUTDIR}\OpenDGT-${VERSION}-Setup.exe"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
@@ -42,8 +43,8 @@ VIAddVersionKey "FileDescription" "${APP} Setup"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "MIT License"
 
-!define MUI_ICON   "..\src\CoolerTemp\app.ico"
-!define MUI_UNICON "..\src\CoolerTemp\app.ico"
+!define MUI_ICON   "..\src\OpenDGT\app.ico"
+!define MUI_UNICON "..\src\OpenDGT\app.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 
@@ -69,13 +70,26 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 
 ; ------------------------------------------------------------------ install
 
-Section "CoolerTemp (required)" SecMain
+Section "OpenDGT (required)" SecMain
   SectionIn RO
   ${DisableX64FSRedirection}
-  ; Close a running CoolerTemp so its file can be replaced
+  ; Close a running OpenDGT (or CoolerTemp, its old name) so files can be replaced
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM OpenDGT.exe'
+  Pop $0
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM CoolerTemp.exe'
   Pop $0
   Sleep 800
+
+  ; Remove an installed CoolerTemp (the old name) silently; the keyboard block stays
+  SetRegView 64
+  ReadRegStr $1 HKLM "${OLDKEY}" "InstallLocation"
+  ${If} $1 != ""
+  ${AndIf} ${FileExists} "$1\Uninstall.exe"
+    DetailPrint "Removing CoolerTemp (old name of this app)..."
+    ExecWait '"$1\Uninstall.exe" /S _?=$1'
+    Delete "$1\Uninstall.exe"
+    RMDir "$1"
+  ${EndIf}
 
   SetOutPath "$INSTDIR"
   File "${EXE}"
@@ -94,7 +108,7 @@ Section "CoolerTemp (required)" SecMain
   WriteRegStr   HKLM "${UNINSTKEY}" "DisplayVersion"  "${VERSION}"
   WriteRegStr   HKLM "${UNINSTKEY}" "Publisher"       "${PUBLISHER}"
   WriteRegStr   HKLM "${UNINSTKEY}" "URLInfoAbout"    "${URL}"
-  WriteRegStr   HKLM "${UNINSTKEY}" "DisplayIcon"     "$INSTDIR\CoolerTemp.exe"
+  WriteRegStr   HKLM "${UNINSTKEY}" "DisplayIcon"     "$INSTDIR\OpenDGT.exe"
   WriteRegStr   HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr   HKLM "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr   HKLM "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
@@ -105,7 +119,7 @@ SectionEnd
 
 Section "Start menu entry" SecMenu
   SetShellVarContext all
-  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\CoolerTemp.exe" "" "$INSTDIR\CoolerTemp.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\OpenDGT.exe" "" "$INSTDIR\OpenDGT.exe" 0
 SectionEnd
 
 Section "Start with Windows" SecAuto
@@ -124,7 +138,7 @@ Section "Turn off the JL DGT software autostart" SecVendor
   DetailPrint "Turning off the autostart of JL DGT software (the app stays installed)..."
   nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Change /TN "${VENDORTASK}" /DISABLE'
   Pop $0
-  ; Stop it if it is running, so it does not fight with CoolerTemp over the display
+  ; Stop it if it is running, so it does not fight with OpenDGT over the display
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM DeviceDriver.exe'
   Pop $0
 SectionEnd
@@ -132,9 +146,9 @@ SectionEnd
 Section "-Finish"
   ; Autostart on or off, and mark first-run setup as done
   ${If} ${SectionIsSelected} ${SecAuto}
-    ExecWait '"$INSTDIR\CoolerTemp.exe" /autostart on' $0
+    ExecWait '"$INSTDIR\OpenDGT.exe" /autostart on' $0
   ${Else}
-    ExecWait '"$INSTDIR\CoolerTemp.exe" /autostart off' $0
+    ExecWait '"$INSTDIR\OpenDGT.exe" /autostart off' $0
   ${EndIf}
   ${If} $0 != 0
     DetailPrint "Could not change the autostart (code $0)."
@@ -153,9 +167,9 @@ Section "-Finish"
   ${EndIf}
 SectionEnd
 
-LangString DESC_Main   ${LANG_ENGLISH} "The CoolerTemp app."
-LangString DESC_Menu   ${LANG_ENGLISH} "Adds CoolerTemp to the Start menu."
-LangString DESC_Auto   ${LANG_ENGLISH} "Starts CoolerTemp at logon, without a UAC prompt."
+LangString DESC_Main   ${LANG_ENGLISH} "The OpenDGT app."
+LangString DESC_Menu   ${LANG_ENGLISH} "Adds OpenDGT to the Start menu."
+LangString DESC_Auto   ${LANG_ENGLISH} "Starts OpenDGT at logon, without a UAC prompt."
 LangString DESC_Kbd    ${LANG_ENGLISH} "Blocks the cooler's fake USB keyboard that opens Win+R and types a download link at every boot. The display keeps working."
 LangString DESC_Vendor ${LANG_ENGLISH} "Stops JL DGT software from starting with Windows. It stays installed."
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -175,7 +189,7 @@ Function .onInit
 FunctionEnd
 
 Function StartApp
-  Exec '"$INSTDIR\CoolerTemp.exe"'
+  Exec '"$INSTDIR\OpenDGT.exe"'
 FunctionEnd
 
 ; ------------------------------------------------------------------ uninstall
@@ -185,8 +199,8 @@ Section "Uninstall"
   SetRegView 64
 
   ; Remove the autostart while the exe is still there, then close the app
-  ExecWait '"$INSTDIR\CoolerTemp.exe" /autostart off'
-  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM CoolerTemp.exe'
+  ExecWait '"$INSTDIR\OpenDGT.exe" /autostart off'
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM OpenDGT.exe'
   Pop $0
   Sleep 800
 
@@ -195,7 +209,7 @@ Section "Uninstall"
     Pop $0
   skipUndo:
 
-  Delete "$INSTDIR\CoolerTemp.exe"
+  Delete "$INSTDIR\OpenDGT.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
   Delete "$INSTDIR\licenses\*.txt"
@@ -208,8 +222,8 @@ Section "Uninstall"
   SetShellVarContext all
   Delete "$SMPROGRAMS\${APP}.lnk"
   SetShellVarContext current
-  Delete "$APPDATA\CoolerTemp\settings.ini"
-  RMDir  "$APPDATA\CoolerTemp"
+  Delete "$APPDATA\OpenDGT\settings.ini"
+  RMDir  "$APPDATA\OpenDGT"
 
   DeleteRegKey HKLM "${UNINSTKEY}"
 SectionEnd

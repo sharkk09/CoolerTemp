@@ -1,6 +1,6 @@
 <#
-  Builds dist\CoolerTemp.exe (and, if NSIS is installed, the installer) with the C# compiler that ships with Windows.
-  Downloads LibreHardwareMonitor v0.9.6 from GitHub (SHA-256 checked) and packs its libraries into CoolerTemp.exe.
+  Builds dist\OpenDGT.exe (and, if NSIS is installed, the installer) with the C# compiler that ships with Windows.
+  Downloads LibreHardwareMonitor v0.9.6 from GitHub (SHA-256 checked) and packs its libraries into OpenDGT.exe.
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #>
@@ -53,12 +53,12 @@ foreach ($dll in Get-ChildItem $lhm -Filter *.dll) {
 # 3. Compile
 $common = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
             '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll')
-$icon = Join-Path $root 'src\CoolerTemp\app.ico'
+$icon = Join-Path $root 'src\OpenDGT\app.ico'
 
-Write-Host 'Compiling CoolerTemp.exe...'
-& $csc @common "/win32icon:$icon" "/out:$(Join-Path $dist 'CoolerTemp.exe')" `
-    "/r:$(Join-Path $lhm 'LibreHardwareMonitorLib.dll')" @resArgs (Join-Path $root 'src\CoolerTemp\CoolerTemp.cs')
-if ($LASTEXITCODE -ne 0) { throw 'Compiling CoolerTemp failed.' }
+Write-Host 'Compiling OpenDGT.exe...'
+& $csc @common "/win32icon:$icon" "/out:$(Join-Path $dist 'OpenDGT.exe')" `
+    "/r:$(Join-Path $lhm 'LibreHardwareMonitorLib.dll')" @resArgs (Join-Path $root 'src\OpenDGT\OpenDGT.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Compiling OpenDGT failed.' }
 
 
 # 4. Installer (optional, needs NSIS: https://nsis.sourceforge.io/)
@@ -66,9 +66,9 @@ $makensis = @((Get-Command makensis.exe -ErrorAction SilentlyContinue).Source,
               (Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'),
               (Join-Path $env:ProgramFiles 'NSIS\makensis.exe')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($makensis) {
-    $version = (Get-Item (Join-Path $dist 'CoolerTemp.exe')).VersionInfo.FileVersion -replace '\.0$', ''
+    $version = (Get-Item (Join-Path $dist 'OpenDGT.exe')).VersionInfo.FileVersion -replace '\.0$', ''
     Write-Host "Building installer $version..."
-    & $makensis /V2 "/DVERSION=$version" "/DEXE=$(Join-Path $dist 'CoolerTemp.exe')" "/DOUTDIR=$dist" (Join-Path $root 'installer\CoolerTemp.nsi')
+    & $makensis /V2 "/DVERSION=$version" "/DEXE=$(Join-Path $dist 'OpenDGT.exe')" "/DOUTDIR=$dist" (Join-Path $root 'installer\OpenDGT.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'Building the installer failed.' }
 } else {
     Write-Host 'NSIS not found: skipping the installer.' -ForegroundColor Yellow

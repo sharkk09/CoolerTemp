@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// https://github.com/sharkk09/CoolerTemp
-// CoolerTemp - replacement for "JL DGT software" (DeviceDriver.exe) of the Jungle Leopard KF420 DGT cooler display
+// https://github.com/sharkk09/OpenDGT
+// OpenDGT - replacement for "JL DGT software" (DeviceDriver.exe) of the Jungle Leopard KF420 DGT cooler display
 // Reads CPU/GPU temperature itself with the open-source LibreHardwareMonitorLib (MPL-2.0, bundled inside this exe)
 // and shows it on the cooler display (USB VID 1A2C / PID 4184).
 // Display protocol: HID feature report 07 FF FF <hundreds> <tens> <ones> 00..., interface usage page 0xFF01 / usage 1.
@@ -23,13 +23,13 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using LibreHardwareMonitor.Hardware;
 
-[assembly: AssemblyTitle("CoolerTemp")]
-[assembly: AssemblyProduct("CoolerTemp")]
+[assembly: AssemblyTitle("OpenDGT")]
+[assembly: AssemblyProduct("OpenDGT")]
 [assembly: AssemblyDescription("Cooler display driver with built-in LibreHardwareMonitor sensors")]
 [assembly: AssemblyVersion("1.1.0.0")]
 [assembly: AssemblyFileVersion("1.1.0.0")]
 
-namespace CoolerTemp
+namespace OpenDGT
 {
     static class Program
     {
@@ -41,7 +41,7 @@ namespace CoolerTemp
             // Bundled libraries live inside the exe as compressed resources.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbedded;
 
-            // Used by the installer: CoolerTemp.exe /autostart on|off  (needs admin, shows no window)
+            // Used by the installer: OpenDGT.exe /autostart on|off  (needs admin, shows no window)
             if (args.Length >= 2 && string.Equals(args[0], "/autostart", StringComparison.OrdinalIgnoreCase))
                 return SetAutostartFromCommandLine(string.Equals(args[1], "on", StringComparison.OrdinalIgnoreCase));
 
@@ -53,12 +53,12 @@ namespace CoolerTemp
                 {
                     Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true, Verb = "runas" });
                 }
-                catch { MessageBox.Show("CoolerTemp needs administrator rights to read the CPU temperature.", "CoolerTemp"); }
+                catch { MessageBox.Show("OpenDGT needs administrator rights to read the CPU temperature.", "OpenDGT"); }
                 return 0;
             }
 
             bool created;
-            using (var mutex = new Mutex(true, "Global\\CoolerTempDisplay", out created))
+            using (var mutex = new Mutex(true, "Global\\OpenDGTDisplay", out created))
             {
                 if (!created) return 0; // already running
                 Application.EnableVisualStyles();
@@ -129,17 +129,22 @@ namespace CoolerTemp
         public int WarnAt = 90;
         public bool FirstRun = true;
         public int TaskVersion = 0;
+        public bool FromLegacy;   // settings were read from the old CoolerTemp folder
 
-        static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CoolerTemp"); } }
+        static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenDGT"); } }
         static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
+
+        static string LegacyFilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Autostart.LegacyName, "settings.ini"); } }
 
         public static Settings Load()
         {
             var s = new Settings();
             try
             {
-                if (!File.Exists(FilePath)) return s;
-                foreach (var line in File.ReadAllLines(FilePath))
+                string file = File.Exists(FilePath) ? FilePath : LegacyFilePath; // take over CoolerTemp's settings once
+                if (!File.Exists(file)) return s;
+                s.FromLegacy = file == LegacyFilePath;
+                foreach (var line in File.ReadAllLines(file))
                 {
                     int i = line.IndexOf('=');
                     if (i <= 0) continue;
@@ -174,7 +179,14 @@ namespace CoolerTemp
     // ---------------------------------------------------------------- autostart (scheduled task, elevated, no prompt)
     static class Autostart
     {
-        const string TaskName = "CoolerTemp";
+        const string TaskName = "OpenDGT";
+        public const string LegacyName = "CoolerTemp"; // the app's name before version 1.1
+
+        // True when the autostart of the old CoolerTemp is still set up.
+        public static bool LegacyTaskExists
+        {
+            get { string o; try { return Schtasks("/Query /TN \"" + LegacyName + "\"", out o) == 0; } catch { return false; } }
+        }
 
         static int Schtasks(string args, out string output)
         {
@@ -222,7 +234,7 @@ namespace CoolerTemp
 "  </Settings>\r\n" +
 "  <Actions Context=\"Author\"><Exec><Command>\"" + Esc(exe) + "\"</Command></Exec></Actions>\r\n" +
 "</Task>\r\n";
-            string tmp = Path.Combine(Path.GetTempPath(), "CoolerTemp-task.xml");
+            string tmp = Path.Combine(Path.GetTempPath(), "OpenDGT-task.xml");
             File.WriteAllText(tmp, xml, System.Text.Encoding.Unicode);
             try
             {
@@ -235,16 +247,19 @@ namespace CoolerTemp
 
         public static void Disable() { string o; Schtasks("/Delete /TN \"" + TaskName + "\" /F", out o); }
 
-        // Removes the autostarts of CoolerTemp 1 (Run key) and of the PowerShell script (task).
+        // Removes the autostarts of older versions (when the app was called OpenDGT) and of the PowerShell script.
         public static void CleanUpOldVersions()
         {
             try
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
-                    if (k != null) k.DeleteValue("CoolerTemp", false);
+                    if (k != null) k.DeleteValue(LegacyName, false);
             }
             catch { }
             try { string o; Schtasks("/Delete /TN \"Cooler Temperature Display\" /F", out o); } catch { }
+            try { string o; Schtasks("/Delete /TN \"" + LegacyName + "\" /F", out o); } catch { }
+            // Close a still running old version, so the two do not both write to the display
+            try { foreach (var p in Process.GetProcessesByName(LegacyName)) using (p) { p.Kill(); p.WaitForExit(3000); } } catch { }
         }
 
         static string Esc(string s) { return System.Security.SecurityElement.Escape(s); }
@@ -294,7 +309,7 @@ namespace CoolerTemp
                     gpuReady = true;
                 }
                 catch { }
-            }) { IsBackground = true, Name = "CoolerTemp GPU init", Priority = ThreadPriority.BelowNormal };
+            }) { IsBackground = true, Name = "OpenDGT GPU init", Priority = ThreadPriority.BelowNormal };
             t.Start();
         }
 
@@ -387,18 +402,28 @@ namespace CoolerTemp
             menu.Opening += delegate { RefreshMenu(); };
 
             tray.ContextMenuStrip = menu;
-            tray.Text = "CoolerTemp";
+            tray.Text = "OpenDGT";
             SetIcon("--", Color.Gray);
             tray.Visible = true;
 
-            if (settings.FirstRun)
+            if ((settings.FirstRun || settings.FromLegacy) && Autostart.LegacyTaskExists)
             {
+                // Coming from CoolerTemp: move its autostart over to OpenDGT
                 Autostart.CleanUpOldVersions();
-                try { Autostart.Enable(); } catch (Exception ex) { tray.ShowBalloonTip(8000, "CoolerTemp", "Could not set up autostart: " + ex.Message, ToolTipIcon.Warning); }
+                try { Autostart.Enable(); } catch (Exception ex) { tray.ShowBalloonTip(8000, "OpenDGT", "Could not set up autostart: " + ex.Message, ToolTipIcon.Warning); }
                 settings.FirstRun = false;
                 settings.Save();
-                tray.ShowBalloonTip(6000, "CoolerTemp is running",
-                    "Sensors are now built in - LibreHardwareMonitor is no longer needed. Right-click the number for options.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(6000, "CoolerTemp is now OpenDGT",
+                    "Same app, new name. Your settings and the autostart were taken over.", ToolTipIcon.Info);
+            }
+            else if (settings.FirstRun)
+            {
+                Autostart.CleanUpOldVersions();
+                try { Autostart.Enable(); } catch (Exception ex) { tray.ShowBalloonTip(8000, "OpenDGT", "Could not set up autostart: " + ex.Message, ToolTipIcon.Warning); }
+                settings.FirstRun = false;
+                settings.Save();
+                tray.ShowBalloonTip(6000, "OpenDGT is running",
+                    "It lives here in the tray. Right-click the number for options.", ToolTipIcon.Info);
             }
             else if (settings.TaskVersion < 3 && Autostart.Enabled)
             {
@@ -407,7 +432,7 @@ namespace CoolerTemp
             if (settings.TaskVersion < 3) { settings.TaskVersion = 3; settings.Save(); }
             RefreshMenu();
 
-            worker = new Thread(Worker) { IsBackground = true, Name = "CoolerTemp worker", Priority = ThreadPriority.BelowNormal };
+            worker = new Thread(Worker) { IsBackground = true, Name = "OpenDGT worker", Priority = ThreadPriority.BelowNormal };
             worker.Start();
         }
 
@@ -416,7 +441,7 @@ namespace CoolerTemp
         void ToggleAutostart()
         {
             try { if (Autostart.Enabled) Autostart.Disable(); else Autostart.Enable(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "CoolerTemp"); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "OpenDGT"); }
             RefreshMenu();
         }
 
@@ -523,7 +548,7 @@ namespace CoolerTemp
         {
             statusItem.Text = msg;
             SetIcon("!", Color.Gold);
-            tray.ShowBalloonTip(8000, "CoolerTemp", msg, ToolTipIcon.Error);
+            tray.ShowBalloonTip(8000, "OpenDGT", msg, ToolTipIcon.Error);
         }
 
         void UpdateUi(Temps temps, int shown, bool haveValue, bool devOk, bool hasSensors, string cpuModel, int tick)
@@ -538,7 +563,7 @@ namespace CoolerTemp
                 if (!sensorWarned && temps != null && tick >= 10)
                 {
                     sensorWarned = true;
-                    tray.ShowBalloonTip(8000, "CoolerTemp: no " + what + " temperature",
+                    tray.ShowBalloonTip(8000, "OpenDGT: no " + what + " temperature",
                         "Make sure the PawnIO driver is installed (pawnio.eu). CPU: " + cpuModel, ToolTipIcon.Warning);
                 }
             }
